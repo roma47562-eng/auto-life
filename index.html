@@ -670,7 +670,6 @@ function renderCar(){
  document.getElementById("mileage").value=c.mileage || "";
 }
 
-
 document.getElementById("carForm").addEventListener("submit",async e=>{
  e.preventDefault();
 
@@ -1239,8 +1238,101 @@ async function logoutUser(){
  }
 }
 
-async function updateAuth(){
- const {data:{session}} = await supabaseClient.auth.getSession();
+window.currentAutoLifeSession = null;
+
+async function saveCloudCar(){
+ const session = window.currentAutoLifeSession;
+
+ if(!session){
+  authMessage.textContent = "Сначала войди в аккаунт.";
+  return false;
+ }
+
+ const car = data.car;
+ if(!car)return false;
+
+ const payload = {
+  user_id:session.user.id,
+  brand:car.brand,
+  model:car.model,
+  year:car.year ? Number(car.year) : null,
+  engine:car.engine || null,
+  mileage:Number(car.mileage || 0)
+ };
+
+ const {data:existing,error:findError} = await supabaseClient
+  .from("cars")
+  .select("id")
+  .eq("user_id",session.user.id)
+  .limit(1)
+  .maybeSingle();
+
+ if(findError){
+  authMessage.textContent = "Ошибка поиска: " + findError.message;
+  return false;
+ }
+
+ let result;
+
+ if(existing){
+  result = await supabaseClient
+   .from("cars")
+   .update(payload)
+   .eq("id",existing.id);
+ }else{
+  result = await supabaseClient
+   .from("cars")
+   .insert(payload);
+ }
+
+ if(result.error){
+  authMessage.textContent = "Ошибка сохранения: " + result.error.message;
+  return false;
+ }
+
+ authMessage.textContent = "Автомобиль сохранён в облаке!";
+ return true;
+}
+
+async function loadCloudCar(session){
+ if(!session)return;
+
+ const {data:cloudCar,error} = await supabaseClient
+  .from("cars")
+  .select("id,brand,model,year,engine,mileage")
+  .eq("user_id",session.user.id)
+  .limit(1)
+  .maybeSingle();
+
+ if(error){
+  authMessage.textContent = "Ошибка загрузки: " + error.message;
+  return;
+ }
+
+ if(cloudCar){
+  data.car = {
+   brand:cloudCar.brand || "",
+   model:cloudCar.model || "",
+   year:cloudCar.year || "",
+   engine:cloudCar.engine || "",
+   mileage:Number(cloudCar.mileage || 0)
+  };
+
+  saveData();
+  renderAll();
+
+  authMessage.textContent = "Автомобиль загружен из облака!";
+ }else if(data.car){
+  const migrated = await saveCloudCar();
+
+  if(migrated){
+   authMessage.textContent = "Автомобиль перенесён в аккаунт!";
+  }
+ }
+}
+
+async function applyAuthSession(session){
+ window.currentAutoLifeSession = session || null;
 
  const logged = !!session;
 
@@ -1250,13 +1342,24 @@ async function updateAuth(){
  document.getElementById("authUser").textContent = logged
   ? "Ты вошёл как: " + session.user.email
   : "Войди или создай аккаунт";
+
+ if(logged){
+  await loadCloudCar(session);
+ }else{
+  data.car = null;
+  saveData();
+  renderAll();
+ }
 }
 
 supabaseClient.auth.onAuthStateChange((event,session)=>{
- updateAuth();
+ setTimeout(()=>applyAuthSession(session),0);
 });
 
-updateAuth();
+supabaseClient.auth.getSession().then(({data:{session}})=>{
+ applyAuthSession(session);
+});
+
 </script>
 <!-- END AUTO LIFE AUTH SYSTEM -->
 

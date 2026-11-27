@@ -1125,5 +1125,130 @@ window.addEventListener("storage",e=>{
 });
 </script>
 
+<!-- AUTO LIFE AUTH SYSTEM -->
+
+<style>
+.authPanel{
+ background:#151b24;
+ border:1px solid #293442;
+ border-radius:15px;
+ padding:20px;
+ margin:20px 0;
+}
+.authPanel input{margin-bottom:10px}
+.authStatus{
+ color:#48cf94;
+ margin-top:12px;
+ font-size:14px;
+}
+</style>
+
+<section class="authPanel">
+ <h2>🔐 Аккаунт AUTO LIFE</h2>
+ <p class="muted" id="authUser">Войди или создай аккаунт</p>
+
+ <div id="authForms">
+  <label>Email</label>
+  <input id="authEmail" type="email" placeholder="Твой Email">
+
+  <label>Пароль</label>
+  <input id="authPassword" type="password" placeholder="Минимум 6 символов">
+
+  <div class="actions">
+   <button onclick="registerUser()">Регистрация</button>
+   <button onclick="loginUser()">Войти</button>
+  </div>
+ </div>
+
+ <div id="authLogged" class="hidden">
+  <button class="danger" onclick="logoutUser()">Выйти из аккаунта</button>
+ </div>
+
+ <p class="authStatus" id="authMessage"></p>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const supabaseClient = window.supabase.createClient(
+ "https://vsyhxhqkzgzsccgubjqn.supabase.co",
+ "sb_publishable_RoqhOOno4Lb-JlHppqW55Q_d-lQKL0A"
+);
+
+const authMessage = document.getElementById("authMessage");
+
+async function registerUser(){
+ const email = document.getElementById("authEmail").value.trim();
+ const password = document.getElementById("authPassword").value;
+
+ if(!email || password.length < 6){
+  authMessage.textContent = "Введи Email и пароль от 6 символов.";
+  return;
+ }
+
+ const {data,error} = await supabaseClient.auth.signUp({
+  email,
+  password,
+  options:{
+   emailRedirectTo:window.location.origin
+  }
+ });
+
+ if(error){
+  authMessage.textContent = error.message;
+  return;
+ }
+
+ authMessage.textContent = data.session
+  ? "Регистрация успешна!"
+  : "Проверь почту и подтверди Email!";
+}
+
+async function loginUser(){
+ const email = document.getElementById("authEmail").value.trim();
+ const password = document.getElementById("authPassword").value;
+
+ const {error} = await supabaseClient.auth.signInWithPassword({
+  email,
+  password
+ });
+
+ if(error){
+  authMessage.textContent = error.message;
+  return;
+ }
+
+ authMessage.textContent = "Ты успешно вошёл!";
+}
+
+async function logoutUser(){
+ const {error} = await supabaseClient.auth.signOut();
+
+ if(error){
+  authMessage.textContent = error.message;
+ }
+}
+
+async function updateAuth(){
+ const {data:{session}} = await supabaseClient.auth.getSession();
+
+ const logged = !!session;
+
+ document.getElementById("authForms").classList.toggle("hidden",logged);
+ document.getElementById("authLogged").classList.toggle("hidden",!logged);
+
+ document.getElementById("authUser").textContent = logged
+  ? "Ты вошёл как: " + session.user.email
+  : "Войди или создай аккаунт";
+}
+
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+ updateAuth();
+});
+
+updateAuth();
+</script>
+<!-- END AUTO LIFE AUTH SYSTEM -->
+
 </body>
 </html>

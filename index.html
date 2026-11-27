@@ -670,7 +670,8 @@ function renderCar(){
  document.getElementById("mileage").value=c.mileage || "";
 }
 
-document.getElementById("carForm").addEventListener("submit",e=>{
+
+document.getElementById("carForm").addEventListener("submit",async e=>{
  e.preventDefault();
 
  data.car={
@@ -683,9 +684,18 @@ document.getElementById("carForm").addEventListener("submit",e=>{
 
  saveData();
  renderAll();
+
+ if(window.currentAutoLifeSession){
+  const saved = await saveCloudCar();
+  if(!saved)return;
+  alert("Автомобиль сохранён в аккаунте AUTO LIFE!");
+ }else{
+  alert("Войди в аккаунт для облачного сохранения.");
+ }
+
  toggle("carForm");
- alert("Автомобиль сохранён!");
 });
+
 
 // РАСХОДЫ
 document.getElementById("expenseDate").value=localDate();

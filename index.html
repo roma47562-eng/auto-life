@@ -1949,14 +1949,19 @@ async function adminSetDocumentStatus(documentId,decision){
 }
 
 // ЗАГРУЗКА ЗАЯВОК
+
 async function adminLoadApplications(){
+
+ if(window.adminApplicationsLoading) return;
+ window.adminApplicationsLoading=true;
+
  const status=document.getElementById("adminStatus");
  const container=document.getElementById("adminApplications");
 
- status.textContent="Загружаем заявки...";
- container.replaceChildren();
-
  try{
+  status.textContent="Загружаем заявки...";
+  container.replaceChildren();
+
   const {data,error}=await supabaseClient.rpc(
    "admin_get_service_applications"
   );
@@ -1968,9 +1973,14 @@ async function adminLoadApplications(){
    return;
   }
 
-  status.textContent="Заявок на проверку: "+data.length;
+  const shownUsers=new Set();
+  let count=0;
 
   for(const service of data){
+
+   if(shownUsers.has(service.user_id)) continue;
+   shownUsers.add(service.user_id);
+
    const card=document.createElement("div");
    card.className="carCard";
    card.style.marginTop="15px";
@@ -2013,11 +2023,17 @@ async function adminLoadApplications(){
    await adminLoadServiceDocuments(service.user_id,card);
 
    card.append(approve,reject);
+   count++;
   }
+
+  status.textContent="Заявок на проверку: "+count;
 
  }catch(error){
   console.error("Admin applications error:",error);
   status.textContent="Ошибка загрузки: "+error.message;
+
+ }finally{
+  window.adminApplicationsLoading=false;
  }
 }
 

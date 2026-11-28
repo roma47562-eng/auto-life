@@ -1906,10 +1906,25 @@ async function adminLoadServiceDocuments(userId,card){
 }
 
 // ИЗМЕНЕНИЕ СТАТУСА ДОКУМЕНТА
+// БЕЗОПАСНОЕ ИЗМЕНЕНИЕ СТАТУСА ДОКУМЕНТА
 async function adminSetDocumentStatus(documentId,decision){
- if(!confirm(decision==="approved"
-  ?"Одобрить этот документ?"
-  :"Отклонить этот документ?")) return;
+
+ const word = decision === "approved"
+  ? "ОДОБРИТЬ"
+  : "ОТКЛОНИТЬ";
+
+ if(!confirm(
+  "ВНИМАНИЕ!\n\nТы собираешься изменить статус документа.\nЭто не подтверждает сам автосервис."
+ )) return;
+
+ const typed = prompt(
+  'Для подтверждения введи слово: ' + word
+ );
+
+ if(typed !== word){
+  alert("Действие отменено. Статус не изменён.");
+  return;
+ }
 
  try{
   const {error}=await supabaseClient
@@ -1919,7 +1934,8 @@ async function adminSetDocumentStatus(documentId,decision){
     reviewed_by:window.currentAutoLifeSession.user.id,
     reviewed_at:new Date().toISOString()
    })
-   .eq("id",documentId);
+   .eq("id",documentId)
+   .eq("review_status","pending");
 
   if(error) throw error;
 

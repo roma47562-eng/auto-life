@@ -1473,6 +1473,199 @@ supabaseClient.auth.getSession().then(({data:{session}})=>{
 });
 
 </script>
+ 
+// QR-ПАСПОРТ AUTO LIFE
+let currentPassportLink = "";
+
+async function createCarPassport(){
+ const session=window.currentAutoLifeSession;
+ if(!session){
+  authMessage.textContent="Войди в аккаунт для создания QR-паспорта.";
+  return;
+ }
+
+ const button=document.getElementById("createQrBtn");
+ button.disabled=true;
+
+ try{
+  const {data:cars,error:carError}=await supabaseClient
+   .from("cars")
+   .select("id")
+   .eq("user_id",session.user.id)
+   .limit(1);
+
+  if(carError)throw carError;
+  if(!cars || !cars.length)throw new Error("Сначала сохрани автомобиль.");
+
+  const {data:profile,error}=await supabaseClient
+   .from("car_public_profiles")
+   .upsert({
+    car_id:cars[0].id,
+    user_id:session.user.id,
+    is_public:true
+   },{onConflict:"car_id"})
+   .select("public_token")
+   .single();
+
+  if(error)throw error;
+
+  const url=new URL(window.location.href);
+  url.searchParams.set("passport",profile.public_token);
+  url.hash="";
+  currentPassportLink=url.toString();
+
+  await new Promise((resolve,reject)=>{
+   if(window.QRCode){resolve();return;}
+   const script=document.createElement("script");
+   script.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+   script.onload=resolve;
+   script.onerror=()=>reject(new Error("Не удалось загрузить генератор QR."));
+   document.head.appendChild(script);
+  });
+
+  const qr=document.getElementById("qrCode");
+  qr.innerHTML="";
+
+  new QRCode(qr,{
+   text:currentPassportLink,
+   width:220,
+   height:220,
+   correctLevel:QRCode.CorrectLevel.H
+  });
+
+  document.getElementById("qrResult").classList.remove("hidden");
+  document.getElementById("qrStatus").textContent=
+   "Публичный паспорт включён. QR-код доступен для сканирования.";
+
+  authMessage.textContent="QR-паспорт успешно создан!";
+
+  let disableButton=document.getElementById("disableQrBtn");
+  if(!disableButton){
+   disableButton=document.createElement("button");
+   disableButton.id="disableQrBtn";
+   disableButton.className="danger";
+   disableButton.textContent="Отключить публичный доступ";
+   disableButton.style.marginTop="10px";
+   disableButton.onclick=disableCarPassport;
+   document.getElementById("qrResult").appendChild(disableButton);
+  }
+
+ }catch(error){
+  authMessage.textContent="Ошибка QR-паспорта: "+error.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="Создать QR-паспорт";
+ }
+}
+
+async function copyPassportLink(){
+ if(!currentPassportLink)return;
+ try{
+  await navigator.clipboard.writeText(currentPassportLink);
+  authMessage.textContent="Ссылка скопирована!";
+ }catch(error){
+  window.prompt("Скопируй ссылку:",currentPassportLink);
+ }
+}
+
+async function disableCarPassport(){
+ const session=window.currentAutoLifeSession;
+ if(!session)return;
+
+ if(!confirm("Отключить публичный паспорт автомобиля?"))return;
+
+ const {data:cars,error:carError}=await supabaseClient
+  .from("cars")
+  .select("id")
+  .eq("user_id",session.user.id)
+  .limit(1);
+
+ if(carError || !cars || !cars.length){
+  authMessage.textContent="Автомобиль не найден.";
+  return;
+ }
+
+ const {error}=await supabaseClient
+  .from("car_public_profiles")
+  .update({is_public:false})
+  .eq("car_id",cars[0].id)
+  .eq("user_id",session.user.id);
+
+ if(error){
+  authMessage.textContent="Ошибка: "+error.message;
+  return;
+ }
+
+ document.getElementById("qrResult").classList.add("hidden");
+ currentPassportLink="";
+ authMessage.textContent="Публичный доступ отключён.";
+}
+
+function passportEscape(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+async function openPublicPassport(){
+ const token=new URLSearchParams(location.search).get("passport");
+ if(!token)return;
+
+ const main=document.querySelector("main");
+ main.innerHTML=`
+  <section class="panel">
+   <div class="logo">AUTO <span>LIFE</span></div>
+   <h1 style="margin-top:20px">Цифровой паспорт автомобиля</h1>
+   <p id="passportStatus" class="muted">Загрузка...</p>
+   <div id="passportContent"></div>
+  </section>`;
+
+ const status=document.getElementById("passportStatus");
+ const content=document.getElementById("passportContent");
+
+ const {data,error}=await supabaseClient.rpc(
+  "get_public_car_passport",
+  {p_token:token}
+ );
+
+ if(error || !data || !data.car){
+  status.textContent="Паспорт не найден или доступ отключён.";
+  return;
+ }
+
+ const car=data.car;
+
+ status.textContent="Публичная информация об автомобиле";
+
+ content.innerHTML=`
+  <div class="carCard" style="margin-top:20px">
+   <h2>${passportEscape(car.brand)} ${passportEscape(car.model)}</h2>
+   <p>${passportEscape(car.year)} · ${passportEscape(car.engine)}</p>
+   <h3>Пробег</h3>
+   <strong>${Number(car.mileage||0).toLocaleString("ru-RU")} км</strong>
+  </div>
+  <h2 style="margin-top:25px">История обслуживания</h2>
+  <div id="passportHistory"></div>`;
+
+ const history=document.getElementById("passportHistory");
+ const records=Array.isArray(data.maintenance)?data.maintenance:[];
+
+ if(!records.length){
+  history.innerHTML='<p class="muted">История пока пуста.</p>';
+  return;
+ }
+
+ history.innerHTML=records.map(item=>`
+  <div class="record" style="margin-top:12px">
+   <strong>${passportEscape(item.type)}</strong>
+   <p>Пробег: ${Number(item.mileage||0).toLocaleString("ru-RU")} км</p>
+   <p>Дата: ${passportEscape(item.date)}</p>
+  </div>
+ `).join("");
+}
+
+openPublicPassport();
+
 <!-- END AUTO LIFE AUTH SYSTEM -->
 
 </body>

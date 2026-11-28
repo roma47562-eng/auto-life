@@ -1824,6 +1824,115 @@ async function adminCheckAccess(){
  }
 }
 
+// ПРОСМОТР ДОКУМЕНТОВ АВТОСЕРВИСА
+async function adminLoadServiceDocuments(userId,card){
+ const area=document.createElement("div");
+ area.style.marginTop="15px";
+ area.textContent="Загружаем документы...";
+ card.appendChild(area);
+
+ try{
+  const {data,error}=await supabaseClient
+   .from("service_verification_documents")
+   .select("id,document_type,object_path,original_file_name,review_status,uploaded_at")
+   .eq("user_id",userId)
+   .order("uploaded_at",{ascending:false});
+
+  if(error) throw error;
+
+  area.replaceChildren();
+
+  const heading=document.createElement("h4");
+  heading.textContent="📄 Документы автосервиса";
+  area.appendChild(heading);
+
+  if(!data || !data.length){
+   const empty=document.createElement("p");
+   empty.textContent="Документы ещё не загружены.";
+   area.appendChild(empty);
+   return;
+  }
+
+  for(const doc of data){
+   const item=document.createElement("div");
+   item.style.marginTop="12px";
+
+   const name=document.createElement("p");
+   name.textContent=doc.document_type+" — "+(doc.original_file_name || "Файл");
+   item.appendChild(name);
+
+   const state=document.createElement("p");
+   state.textContent="Статус: "+doc.review_status;
+   item.appendChild(state);
+
+   const {data:fileData,error:fileError}=await supabaseClient
+    .storage
+    .from("service-verification")
+    .createSignedUrl(doc.object_path,300);
+
+   if(!fileError && fileData?.signedUrl){
+    const link=document.createElement("a");
+    link.href=fileData.signedUrl;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.textContent="Открыть документ";
+    link.style.display="inline-block";
+    link.style.margin="8px 0";
+    item.appendChild(link);
+   }else{
+    const errorText=document.createElement("p");
+    errorText.textContent="Не удалось открыть файл: "+(fileError?.message || "ошибка");
+    item.appendChild(errorText);
+   }
+
+   const approve=document.createElement("button");
+   approve.textContent="Одобрить документ";
+   approve.onclick=()=>adminSetDocumentStatus(doc.id,"approved");
+
+   const reject=document.createElement("button");
+   reject.textContent="Отклонить документ";
+   reject.className="danger";
+   reject.style.marginLeft="8px";
+   reject.onclick=()=>adminSetDocumentStatus(doc.id,"rejected");
+
+   item.append(approve,reject);
+   area.appendChild(item);
+  }
+
+ }catch(error){
+  console.error("Document review error:",error);
+  area.textContent="Ошибка загрузки документов: "+error.message;
+ }
+}
+
+// ИЗМЕНЕНИЕ СТАТУСА ДОКУМЕНТА
+async function adminSetDocumentStatus(documentId,decision){
+ if(!confirm(decision==="approved"
+  ?"Одобрить этот документ?"
+  :"Отклонить этот документ?")) return;
+
+ try{
+  const {error}=await supabaseClient
+   .from("service_verification_documents")
+   .update({
+    review_status:decision,
+    reviewed_by:window.currentAutoLifeSession.user.id,
+    reviewed_at:new Date().toISOString()
+   })
+   .eq("id",documentId);
+
+  if(error) throw error;
+
+  alert("Статус документа обновлён.");
+  await adminLoadApplications();
+
+ }catch(error){
+  console.error("Document status error:",error);
+  alert("Ошибка: "+error.message);
+ }
+}
+
+// ЗАГРУЗКА ЗАЯВОК
 async function adminLoadApplications(){
  const status=document.getElementById("adminStatus");
  const container=document.getElementById("adminApplications");
@@ -1845,7 +1954,7 @@ async function adminLoadApplications(){
 
   status.textContent="Заявок на проверку: "+data.length;
 
-  data.forEach(service=>{
+  for(const service of data){
    const card=document.createElement("div");
    card.className="carCard";
    card.style.marginTop="15px";
@@ -1860,7 +1969,8 @@ async function adminLoadApplications(){
    phone.textContent="Телефон: "+(service.phone || "Не указан");
 
    const date=document.createElement("p");
-   date.textContent="Дата заявки: "+new Date(service.created_at).toLocaleDateString("ru-RU");
+   date.textContent="Дата заявки: "+
+    new Date(service.created_at).toLocaleDateString("ru-RU");
 
    const note=document.createElement("textarea");
    note.placeholder="Комментарий администратора";
@@ -1869,17 +1979,25 @@ async function adminLoadApplications(){
 
    const approve=document.createElement("button");
    approve.textContent="Подтвердить сервис";
-   approve.onclick=()=>adminReviewService(service.user_id,"verified",note.value);
+   approve.onclick=()=>adminReviewService(
+    service.user_id,"verified",note.value
+   );
 
    const reject=document.createElement("button");
    reject.textContent="Отклонить заявку";
    reject.className="danger";
    reject.style.marginLeft="8px";
-   reject.onclick=()=>adminReviewService(service.user_id,"rejected",note.value);
+   reject.onclick=()=>adminReviewService(
+    service.user_id,"rejected",note.value
+   );
 
-   card.append(title,city,phone,date,note,approve,reject);
+   card.append(title,city,phone,date,note);
    container.appendChild(card);
-  });
+
+   await adminLoadServiceDocuments(service.user_id,card);
+
+   card.append(approve,reject);
+  }
 
  }catch(error){
   console.error("Admin applications error:",error);

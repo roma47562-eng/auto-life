@@ -348,6 +348,31 @@ footer{
  </form>
 </section>
 
+<!-- QR ПАСПОРТ AUTO LIFE -->
+<section class="panel" id="qr-section">
+ <h2>📱 QR-паспорт автомобиля</h2>
+ <p class="muted">
+  Цифровой паспорт с историей обслуживания твоего автомобиля.
+ </p>
+
+ <div style="margin-top:18px">
+  <button id="createQrBtn" onclick="createCarPassport()">
+   Создать QR-паспорт
+  </button>
+ </div>
+
+ <div id="qrResult" class="hidden" style="margin-top:20px">
+  <div id="qrCode" style="background:white;padding:15px;
+   width:max-content;max-width:100%;border-radius:12px"></div>
+
+  <p id="qrStatus" class="muted" style="margin-top:12px"></p>
+
+  <button class="secondary" onclick="copyPassportLink()">
+   Скопировать ссылку
+  </button>
+ </div>
+</section>
+
 <!-- СТАТИСТИКА -->
 <div class="stats">
  <div class="stat">

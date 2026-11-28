@@ -1390,6 +1390,33 @@ async function loadCloudCar(session){
  }
 }
 
+async function loadCloudMaintenance(session){
+ if(!session)return;
+
+ const {data:records,error}=await supabaseClient
+  .from("maintenance_records")
+  .select("id,service_type,mileage,amount,service_date,note")
+  .eq("user_id",session.user.id)
+  .order("service_date",{ascending:false});
+
+ if(error){
+  authMessage.textContent="Ошибка загрузки истории: "+error.message;
+  return;
+ }
+
+ data.maintenance=(records||[]).map(x=>({
+  id:x.id,
+  type:x.service_type,
+  mileage:Number(x.mileage||0),
+  amount:Number(x.amount||0),
+  date:x.service_date,
+  note:x.note||""
+ }));
+
+ saveData();
+ renderAll();
+}
+
 async function applyAuthSession(session){
  window.currentAutoLifeSession = session || null;
 
@@ -1404,7 +1431,8 @@ async function applyAuthSession(session){
 
  if(logged){
   await loadCloudCar(session);
- }else{
+  await loadCloudMaintenance(session);
+}else{
   data.car = null;
   saveData();
   renderAll();

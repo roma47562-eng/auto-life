@@ -1275,6 +1275,33 @@ window.addEventListener("storage",e=>{
   Подать заявку на регистрацию
  </button>
 
+<!-- ДОКУМЕНТЫ ДЛЯ ПРОВЕРКИ АВТОСЕРВИСА -->
+<div style="margin-top:20px">
+ <h3>📄 Документы для проверки</h3>
+
+ <label>Тип документа</label>
+ <select id="serviceDocumentType">
+  <option value="inn">ИНН</option>
+  <option value="ogrn">ОГРН / ОГРНИП</option>
+  <option value="business_registration">Регистрация организации или ИП</option>
+  <option value="workshop">Подтверждение деятельности автосервиса</option>
+ </select>
+
+ <label>Выбери файл (PDF, JPG, PNG)</label>
+ <input
+  type="file"
+  id="serviceDocumentFile"
+  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+ >
+
+ <button onclick="uploadServiceDocument()">
+  Загрузить документ
+ </button>
+
+ <div id="serviceDocumentStatus"
+  class="muted" style="margin-top:10px"></div>
+</div>
+
  <div id="serviceStatus" class="muted"
   style="margin-top:15px"></div>
 </section>
@@ -1889,6 +1916,93 @@ async function adminReviewService(userId,decision,note){
  }catch(error){
   console.error("Admin review error:",error);
   status.textContent="Ошибка: "+error.message;
+ }
+}
+
+// ЗАГРУЗКА ДОКУМЕНТОВ АВТОСЕРВИСА
+async function uploadServiceDocument(){
+ const status=document.getElementById("serviceDocumentStatus");
+ const session=window.currentAutoLifeSession;
+
+ if(!session){
+  status.textContent="Сначала войди в аккаунт AUTO LIFE.";
+  return;
+ }
+
+ const fileInput=document.getElementById("serviceDocumentFile");
+ const typeInput=document.getElementById("serviceDocumentType");
+ const file=fileInput.files[0];
+
+ if(!file){
+  status.textContent="Сначала выбери файл.";
+  return;
+ }
+
+ const allowedTypes=[
+  "application/pdf",
+  "image/jpeg",
+  "image/png"
+ ];
+
+ if(!allowedTypes.includes(file.type)){
+  status.textContent="Разрешены только PDF, JPG и PNG.";
+  return;
+ }
+
+ if(file.size>10*1024*1024){
+  status.textContent="Файл слишком большой. Максимум 10 МБ.";
+  return;
+ }
+
+ status.textContent="Загружаем документ...";
+
+ let objectPath=null;
+
+ try{
+  const extension={
+   "application/pdf":"pdf",
+   "image/jpeg":"jpg",
+   "image/png":"png"
+  }[file.type];
+
+  objectPath=session.user.id+"/"+crypto.randomUUID()+"."+extension;
+
+  const {error:uploadError}=await supabaseClient
+   .storage
+   .from("service-verification")
+   .upload(objectPath,file,{
+    contentType:file.type,
+    upsert:false
+   });
+
+  if(uploadError) throw uploadError;
+
+  const {error:dbError}=await supabaseClient
+   .from("service_verification_documents")
+   .insert({
+    user_id:session.user.id,
+    document_type:typeInput.value,
+    object_path:objectPath,
+    original_file_name:file.name,
+    review_status:"pending"
+   });
+
+  if(dbError) throw dbError;
+
+  status.textContent="Документ загружен и отправлен на проверку.";
+  fileInput.value="";
+
+ }catch(error){
+  console.error("Document upload error:",error);
+
+  if(objectPath){
+   await supabaseClient
+    .storage
+    .from("service-verification")
+    .remove([objectPath]);
+  }
+
+  status.textContent="Ошибка загрузки: "+error.message;
  }
 }
 

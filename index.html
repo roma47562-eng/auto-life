@@ -1236,6 +1236,25 @@ window.addEventListener("storage",e=>{
 }
 </style>
 
+<!-- ЗАКРЫТАЯ АДМИН-ПАНЕЛЬ AUTO LIFE -->
+<section class="authPanel" id="adminPanel" style="display:none">
+ <h2>🛡️ Администрирование AUTO LIFE</h2>
+
+ <p class="muted">
+  Проверка заявок автосервисов
+ </p>
+
+ <button onclick="adminLoadApplications()">
+  Обновить заявки
+ </button>
+
+ <div id="adminStatus" class="muted"
+  style="margin-top:15px"></div>
+
+ <div id="adminApplications"
+  style="margin-top:20px"></div>
+</section>
+
 <!-- РЕГИСТРАЦИЯ АВТОСЕРВИСА -->
 <section class="authPanel" id="serviceRegistration">
  <h2>🔧 Кабинет автосервиса</h2>
@@ -1481,6 +1500,7 @@ async function applyAuthSession(session){
  if(logged){
   await loadCloudCar(session);
   await loadCloudMaintenance(session);
+  await adminCheckAccess();
 }else{
   data.car = null;
   saveData();
@@ -1747,6 +1767,127 @@ async function registerService(){
 
  }catch(error){
   console.error("Service registration error:",error);
+  status.textContent="Ошибка: "+error.message;
+ }
+}
+
+// АДМИН-ПАНЕЛЬ AUTO LIFE
+
+async function adminCheckAccess(){
+ const panel=document.getElementById("adminPanel");
+ const status=document.getElementById("adminStatus");
+ const session=window.currentAutoLifeSession;
+
+ panel.style.display="none";
+
+ if(!session) return;
+
+ try{
+  const {data,error}=await supabaseClient.rpc("is_auto_life_admin");
+
+  if(error) throw error;
+
+  if(data===true){
+   panel.style.display="block";
+   await adminLoadApplications();
+  }
+ }catch(error){
+  console.error("Admin access error:",error);
+  status.textContent="Не удалось проверить права администратора.";
+ }
+}
+
+async function adminLoadApplications(){
+ const status=document.getElementById("adminStatus");
+ const container=document.getElementById("adminApplications");
+
+ status.textContent="Загружаем заявки...";
+ container.replaceChildren();
+
+ try{
+  const {data,error}=await supabaseClient.rpc(
+   "admin_get_service_applications"
+  );
+
+  if(error) throw error;
+
+  if(!data || !data.length){
+   status.textContent="Новых заявок пока нет.";
+   return;
+  }
+
+  status.textContent="Заявок на проверку: "+data.length;
+
+  data.forEach(service=>{
+   const card=document.createElement("div");
+   card.className="carCard";
+   card.style.marginTop="15px";
+
+   const title=document.createElement("h3");
+   title.textContent=service.business_name || "Без названия";
+
+   const city=document.createElement("p");
+   city.textContent="Город: "+(service.city || "Не указан");
+
+   const phone=document.createElement("p");
+   phone.textContent="Телефон: "+(service.phone || "Не указан");
+
+   const date=document.createElement("p");
+   date.textContent="Дата заявки: "+new Date(service.created_at).toLocaleDateString("ru-RU");
+
+   const note=document.createElement("textarea");
+   note.placeholder="Комментарий администратора";
+   note.style.width="100%";
+   note.style.marginTop="10px";
+
+   const approve=document.createElement("button");
+   approve.textContent="Подтвердить сервис";
+   approve.onclick=()=>adminReviewService(service.user_id,"verified",note.value);
+
+   const reject=document.createElement("button");
+   reject.textContent="Отклонить заявку";
+   reject.className="danger";
+   reject.style.marginLeft="8px";
+   reject.onclick=()=>adminReviewService(service.user_id,"rejected",note.value);
+
+   card.append(title,city,phone,date,note,approve,reject);
+   container.appendChild(card);
+  });
+
+ }catch(error){
+  console.error("Admin applications error:",error);
+  status.textContent="Ошибка загрузки: "+error.message;
+ }
+}
+
+async function adminReviewService(userId,decision,note){
+ const status=document.getElementById("adminStatus");
+
+ const question=decision==="verified"
+  ? "Подтвердить этот автосервис?"
+  : "Отклонить заявку этого автосервиса?";
+
+ if(!confirm(question)) return;
+
+ status.textContent="Сохраняем решение...";
+
+ try{
+  const {error}=await supabaseClient.rpc(
+   "admin_review_service",
+   {
+    p_service_user_id:userId,
+    p_decision:decision,
+    p_note:note || null
+   }
+  );
+
+  if(error) throw error;
+
+  status.textContent="Решение сохранено.";
+  await adminLoadApplications();
+
+ }catch(error){
+  console.error("Admin review error:",error);
   status.textContent="Ошибка: "+error.message;
  }
 }

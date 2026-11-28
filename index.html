@@ -771,29 +771,88 @@ function renderExpenses(){
 // ОБСЛУЖИВАНИЕ
 document.getElementById("mDate").value=localDate();
 
-document.getElementById("maintenanceForm").addEventListener("submit",e=>{
+
+document.getElementById("maintenanceForm").addEventListener("submit",async e=>{
  e.preventDefault();
 
+ const session=window.currentAutoLifeSession;
+ if(!session){
+  alert("Войди в аккаунт для сохранения истории обслуживания.");
+  return;
+ }
+
+ const type=document.getElementById("mType").value.trim();
+ const mileage=Number(document.getElementById("mMileage").value);
+ const amount=Number(document.getElementById("mAmount").value);
+ const date=document.getElementById("mDate").value;
+ const note=document.getElementById("mNote").value.trim();
+
+ const {data:carRows,error:carError}=await supabaseClient
+  .from("cars")
+  .select("id")
+  .eq("user_id",session.user.id)
+  .limit(1);
+
+ if(carError || !carRows || !carRows.length){
+  authMessage.textContent=carError
+   ? "Ошибка поиска автомобиля: "+carError.message
+   : "Сначала сохрани автомобиль.";
+  return;
+ }
+
+ const payload={
+  user_id:session.user.id,
+  car_id:carRows[0].id,
+  service_type:type,
+  mileage,
+  amount,
+  service_date:date,
+  note:note || null
+ };
+
+ const {data:created,error}=await supabaseClient
+  .from("maintenance_records")
+  .insert(payload)
+  .select("id")
+  .single();
+
+ if(error){
+  authMessage.textContent="Ошибка сохранения: "+error.message;
+  return;
+ }
+
  data.maintenance.unshift({
-  id:String(Date.now()),
-  type:document.getElementById("mType").value.trim(),
-  mileage:Number(document.getElementById("mMileage").value),
-  amount:Number(document.getElementById("mAmount").value),
-  date:document.getElementById("mDate").value,
-  note:document.getElementById("mNote").value.trim()
+  id:created.id,type,mileage,amount,date,note
  });
 
  saveData();
  e.target.reset();
  document.getElementById("mDate").value=localDate();
  renderAll();
+ authMessage.textContent="Обслуживание сохранено в облаке!";
 });
 
-function deleteMaintenance(id){
+async function deleteMaintenance(id){
  if(!confirm("Удалить запись обслуживания?"))return;
+
+ const session=window.currentAutoLifeSession;
+ if(!session)return;
+
+ const {error}=await supabaseClient
+  .from("maintenance_records")
+  .delete()
+  .eq("id",id)
+  .eq("user_id",session.user.id);
+
+ if(error){
+  authMessage.textContent="Ошибка удаления: "+error.message;
+  return;
+ }
+
  data.maintenance=data.maintenance.filter(x=>x.id!==id);
  saveData();
  renderAll();
+ authMessage.textContent="Запись удалена.";
 }
 
 function renderMaintenance(){

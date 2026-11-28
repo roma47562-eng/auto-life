@@ -1236,6 +1236,30 @@ window.addEventListener("storage",e=>{
 }
 </style>
 
+<!-- РЕГИСТРАЦИЯ АВТОСЕРВИСА -->
+<section class="authPanel" id="serviceRegistration">
+ <h2>🔧 Кабинет автосервиса</h2>
+ <p class="muted">
+  Зарегистрируй автосервис в AUTO LIFE.
+ </p>
+
+ <label>Название автосервиса</label>
+ <input id="serviceName" placeholder="Например, Auto Service">
+
+ <label>Город</label>
+ <input id="serviceCity" placeholder="Москва">
+
+ <label>Телефон</label>
+ <input id="servicePhone" placeholder="+7">
+
+ <button onclick="registerService()">
+  Подать заявку на регистрацию
+ </button>
+
+ <div id="serviceStatus" class="muted"
+  style="margin-top:15px"></div>
+</section>
+ 
 <section class="authPanel">
  <h2>🔐 Аккаунт AUTO LIFE</h2>
  <p class="muted" id="authUser">Войди или создай аккаунт</p>
@@ -1663,6 +1687,68 @@ async function openPublicPassport(){
    <p>Дата: ${passportEscape(item.date)}</p>
   </div>
  `).join("");
+}
+
+// РЕГИСТРАЦИЯ АВТОСЕРВИСА
+async function registerService(){
+ const status=document.getElementById("serviceStatus");
+ const session=window.currentAutoLifeSession;
+
+ if(!session){
+  status.textContent="Сначала войди в аккаунт AUTO LIFE.";
+  return;
+ }
+
+ const businessName=document.getElementById("serviceName").value.trim();
+ const city=document.getElementById("serviceCity").value.trim();
+ const phone=document.getElementById("servicePhone").value.trim();
+
+ if(!businessName || !city || !phone){
+  status.textContent="Заполни все три поля.";
+  return;
+ }
+
+ status.textContent="Отправляем заявку...";
+
+ try{
+  const {data:existing,error:checkError}=await supabaseClient
+   .from("service_profiles")
+   .select("verification_status")
+   .eq("user_id",session.user.id)
+   .maybeSingle();
+
+  if(checkError) throw checkError;
+
+  if(existing){
+   const messages={
+    pending:"Заявка уже отправлена и ожидает проверки AUTO LIFE.",
+    verified:"Автосервис уже подтверждён!",
+    rejected:"Заявка отклонена. Обратись в поддержку AUTO LIFE."
+   };
+
+   status.textContent=messages[existing.verification_status] ||
+    "Заявка уже существует.";
+   return;
+  }
+
+  const {error}=await supabaseClient
+   .from("service_profiles")
+   .insert({
+    user_id:session.user.id,
+    business_name:businessName,
+    city:city,
+    phone:phone,
+    verification_status:"pending"
+   });
+
+  if(error) throw error;
+
+  status.textContent="Заявка отправлена! Ожидай проверки AUTO LIFE.";
+
+ }catch(error){
+  console.error("Service registration error:",error);
+  status.textContent="Ошибка: "+error.message;
+ }
 }
 
 openPublicPassport();

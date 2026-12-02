@@ -225,10 +225,9 @@
 
       </form>
 
-      <p class="note">
-        После отправки заявки автосервис должен пройти проверку
-        администратора AUTO LIFE.
-      </p>
+      <p id="serviceStatus" class="note" aria-live="polite">
+  Для отправки заявки сначала войди в AUTO LIFE.
+</p>
     </div>
 
     <div class="card">
@@ -246,13 +245,88 @@
 
   </div>
 
-  <script>
-    document.getElementById("serviceForm").addEventListener("submit", function(event) {
-      event.preventDefault();
+  
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const serviceSupabase = window.supabase.createClient(
+  "https://vsyhxhqkzgzsccgubjqn.supabase.co",
+  "sb_publishable_RoqhOOno4Lb-JlHppqW55Q_d-lQKL0A"
+);
 
-      alert("Страница готова! Подключение отправки заявки в Supabase сделаем следующим этапом.");
-    });
-  </script>
+const serviceForm = document.getElementById("serviceForm");
+const serviceStatus = document.getElementById("serviceStatus");
+
+serviceForm.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  serviceStatus.textContent = "Проверяем аккаунт...";
+
+  const { data: { session }, error: sessionError } =
+    await serviceSupabase.auth.getSession();
+
+  if (sessionError) {
+    serviceStatus.textContent = "Ошибка: " + sessionError.message;
+    return;
+  }
+
+  if (!session) {
+    serviceStatus.textContent =
+      "Сначала войди в AUTO LIFE на главной странице.";
+    return;
+  }
+
+  const businessName = document.getElementById("serviceName").value.trim();
+  const ownerName = document.getElementById("ownerName").value.trim();
+  const phone = document.getElementById("servicePhone").value.trim();
+  const city = document.getElementById("serviceCity").value.trim();
+  const address = document.getElementById("serviceAddress").value.trim();
+  const email = document.getElementById("serviceEmail").value.trim();
+
+  serviceStatus.textContent = "Отправляем заявку...";
+
+  try {
+    const { data: existing, error: checkError } = await serviceSupabase
+      .from("service_profiles")
+      .select("verification_status")
+      .eq("user_id", session.user.id)
+      .maybeSingle();
+
+    if (checkError) throw checkError;
+
+    if (existing) {
+      serviceStatus.textContent =
+        "Заявка для этого аккаунта уже существует.";
+      return;
+    }
+
+    const { error } = await serviceSupabase
+      .from("service_profiles")
+      .insert({
+        user_id: session.user.id,
+        business_name: businessName,
+        owner_name: ownerName,
+        phone: phone,
+        city: city,
+        address: address,
+        contact_email: email,
+        verification_status: "pending"
+      });
+
+    if (error) throw error;
+
+    serviceStatus.textContent =
+      "Заявка отправлена! Ожидай проверки AUTO LIFE.";
+
+    serviceForm.reset();
+
+  } catch (error) {
+    console.error(error);
+    serviceStatus.textContent = "Ошибка отправки: " + error.message;
+  }
+});
+</script>
+
 
 </body>
 </html>
+

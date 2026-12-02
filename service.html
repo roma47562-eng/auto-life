@@ -192,10 +192,48 @@
       Зарегистрируй свой автосервис в AUTO LIFE.
       Работай с автомобилями клиентов и веди историю выполненных работ.
     </p>
+<div class="card" id="serviceProfileCard" hidden>
+  <h2 id="profileBusinessName">Автосервис</h2>
 
-    <div class="card">
-      <h2>Регистрация сервиса</h2>
+  <div id="profileVerificationStatus" class="status-pill">
+    Статус: на проверке
+  </div>
 
+  <div class="profile-row">
+    <div class="profile-label">Владелец</div>
+    <div class="profile-value" id="profileOwnerName"></div>
+  </div>
+
+  <div class="profile-row">
+    <div class="profile-label">Телефон</div>
+    <div class="profile-value" id="profilePhone"></div>
+  </div>
+
+  <div class="profile-row">
+    <div class="profile-label">Город</div>
+    <div class="profile-value" id="profileCity"></div>
+  </div>
+
+  <div class="profile-row">
+    <div class="profile-label">Адрес</div>
+    <div class="profile-value" id="profileAddress"></div>
+  </div>
+
+  <div class="profile-row">
+    <div class="profile-label">Электронная почта</div>
+    <div class="profile-value" id="profileEmail"></div>
+  </div>
+
+  <button class="primary" type="button" onclick="showServiceEditForm()">
+    Редактировать данные
+  </button>
+
+  <p id="profileStatusNote" class="note">
+    Данные автосервиса.
+  </p>
+</div>
+    <div class="card" id="serviceFormCard">
+  <h2>Регистрация / редактирование сервиса</h2>
       <form id="serviceForm">
 
         <div class="field">

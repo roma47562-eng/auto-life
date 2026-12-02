@@ -256,6 +256,69 @@ const serviceSupabase = window.supabase.createClient(
 const serviceForm = document.getElementById("serviceForm");
 const serviceStatus = document.getElementById("serviceStatus");
 
+  
+async function loadServiceProfile() {
+  serviceStatus.textContent = "Загружаем данные автосервиса...";
+
+  const { data: { session }, error: sessionError } =
+    await serviceSupabase.auth.getSession();
+
+  if (sessionError) {
+    serviceStatus.textContent =
+      "Ошибка загрузки аккаунта: " + sessionError.message;
+    return;
+  }
+
+  if (!session) {
+    serviceStatus.textContent =
+      "Сначала войди в AUTO LIFE на главной странице.";
+    return;
+  }
+
+  const { data: profile, error } = await serviceSupabase
+    .from("service_profiles")
+    .select(
+      "business_name, owner_name, phone, city, address, contact_email"
+    )
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (error) {
+    serviceStatus.textContent =
+      "Не удалось загрузить данные: " + error.message;
+    return;
+  }
+
+  if (!profile) {
+    serviceStatus.textContent =
+      "Заполните форму для регистрации автосервиса.";
+    return;
+  }
+
+  document.getElementById("serviceName").value =
+    profile.business_name || "";
+
+  document.getElementById("ownerName").value =
+    profile.owner_name || "";
+
+  document.getElementById("servicePhone").value =
+    profile.phone || "";
+
+  document.getElementById("serviceCity").value =
+    profile.city || "";
+
+  document.getElementById("serviceAddress").value =
+    profile.address || "";
+
+  document.getElementById("serviceEmail").value =
+    profile.contact_email || "";
+
+  serviceStatus.textContent =
+    "Данные заявки загружены. Можно редактировать.";
+}
+
+loadServiceProfile();
+
 serviceForm.addEventListener("submit", async function(event) {
   event.preventDefault();
 

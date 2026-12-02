@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e13">
+
+  <title>AUTO LIFE — Кабинет автосервиса</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #0b0e13;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 35px;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .badge {
+      background: #102a1a;
+      color: #4ade80;
+      padding: 8px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+    }
+
+    h1 {
+      font-size: 36px;
+      line-height: 1.15;
+      margin-bottom: 15px;
+    }
+
+    .subtitle {
+      color: #999999;
+      font-size: 17px;
+      line-height: 1.5;
+      margin-bottom: 30px;
+    }
+
+    .card {
+      background: #1c1c1e;
+      border: 1px solid #333333;
+      border-radius: 22px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      color: #aaaaaa;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    input {
+      width: 100%;
+      padding: 15px;
+      border-radius: 12px;
+      border: 1px solid #444444;
+      background: #111111;
+      color: white;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #4ade80;
+    }
+
+    button {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .primary {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .secondary {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid #444444;
+    }
+
+    .note {
+      color: #888888;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 18px;
+    }
+
+    .back {
+      color: #aaaaaa;
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 25px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <header class="header">
+      <div class="logo">AUTO LIFE</div>
+      <div class="badge">Для автосервисов</div>
+    </header>
+
+    <a class="back" href="index.html">← На главную</a>
+
+    <h1>Кабинет<br>автосервиса</h1>
+
+    <p class="subtitle">
+      Зарегистрируй свой автосервис в AUTO LIFE.
+      Работай с автомобилями клиентов и веди историю выполненных работ.
+    </p>
+
+    <div class="card">
+      <h2>Регистрация сервиса</h2>
+
+      <form id="serviceForm">
+
+        <div class="field">
+          <label for="serviceName">Название автосервиса</label>
+          <input
+            id="serviceName"
+            type="text"
+            placeholder="Например, AutoMaster"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="ownerName">Имя владельца</label>
+          <input
+            id="ownerName"
+            type="text"
+            placeholder="Ваше имя"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="servicePhone">Телефон</label>
+          <input
+            id="servicePhone"
+            type="tel"
+            placeholder="+7 999 123-45-67"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="serviceCity">Город</label>
+          <input
+            id="serviceCity"
+            type="text"
+            placeholder="Москва"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="serviceAddress">Адрес автосервиса</label>
+          <input
+            id="serviceAddress"
+            type="text"
+            placeholder="Улица, дом"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="serviceEmail">Электронная почта</label>
+          <input
+            id="serviceEmail"
+            type="email"
+            placeholder="service@example.com"
+            required
+          >
+        </div>
+
+        <button class="primary" type="submit">
+          Отправить заявку
+        </button>
+
+      </form>
+
+      <p class="note">
+        После отправки заявки автосервис должен пройти проверку
+        администратора AUTO LIFE.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Уже зарегистрированы?</h2>
+
+      <p class="subtitle">
+        Вход в личный кабинет автосервиса будет доступен
+        после подключения авторизации.
+      </p>
+
+      <button class="secondary" onclick="alert('Авторизацию подключим следующим этапом')">
+        Войти в кабинет
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    document.getElementById("serviceForm").addEventListener("submit", function(event) {
+      event.preventDefault();
+
+      alert("Страница готова! Подключение отправки заявки в Supabase сделаем следующим этапом.");
+    });
+  </script>
+
+</body>
+</html>

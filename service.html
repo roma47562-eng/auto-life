@@ -497,11 +497,8 @@ serviceForm.addEventListener("submit", async function(event) {
 
   if (updateError) throw updateError;
 
-  serviceStatus.textContent =
-    "Данные существующей заявки обновлены!";
-
-  serviceForm.reset();
-  return;
+  await loadServiceProfile();
+return;
 }
 
     const { error } = await serviceSupabase
@@ -519,10 +516,7 @@ serviceForm.addEventListener("submit", async function(event) {
 
     if (error) throw error;
 
-    serviceStatus.textContent =
-      "Заявка отправлена! Ожидай проверки AUTO LIFE.";
-
-    serviceForm.reset();
+    await loadServiceProfile();
 
   } catch (error) {
     console.error(error);

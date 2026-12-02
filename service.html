@@ -294,10 +294,26 @@ serviceForm.addEventListener("submit", async function(event) {
     if (checkError) throw checkError;
 
     if (existing) {
-      serviceStatus.textContent =
-        "Заявка для этого аккаунта уже существует.";
-      return;
-    }
+  const { error: updateError } = await serviceSupabase
+    .from("service_profiles")
+    .update({
+      business_name: businessName,
+      owner_name: ownerName,
+      phone: phone,
+      city: city,
+      address: address,
+      contact_email: email
+    })
+    .eq("user_id", session.user.id);
+
+  if (updateError) throw updateError;
+
+  serviceStatus.textContent =
+    "Данные существующей заявки обновлены!";
+
+  serviceForm.reset();
+  return;
+}
 
     const { error } = await serviceSupabase
       .from("service_profiles")

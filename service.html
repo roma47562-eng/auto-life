@@ -334,6 +334,13 @@ const serviceForm = document.getElementById("serviceForm");
 const serviceStatus = document.getElementById("serviceStatus");
 
   
+function showServiceEditForm() {
+  document.getElementById("serviceProfileCard").hidden = true;
+  document.getElementById("serviceFormCard").hidden = false;
+  serviceStatus.textContent =
+    "Измени данные и нажми «Отправить заявку».";
+}
+
 async function loadServiceProfile() {
   serviceStatus.textContent = "Загружаем данные автосервиса...";
 
@@ -346,7 +353,14 @@ async function loadServiceProfile() {
     return;
   }
 
+  const profileCard =
+    document.getElementById("serviceProfileCard");
+  const formCard =
+    document.getElementById("serviceFormCard");
+
   if (!session) {
+    profileCard.hidden = true;
+    formCard.hidden = false;
     serviceStatus.textContent =
       "Сначала войди в AUTO LIFE на главной странице.";
     return;
@@ -355,7 +369,7 @@ async function loadServiceProfile() {
   const { data: profile, error } = await serviceSupabase
     .from("service_profiles")
     .select(
-      "business_name, owner_name, phone, city, address, contact_email"
+      "business_name, owner_name, phone, city, address, contact_email, verification_status"
     )
     .eq("user_id", session.user.id)
     .maybeSingle();
@@ -367,6 +381,8 @@ async function loadServiceProfile() {
   }
 
   if (!profile) {
+    profileCard.hidden = true;
+    formCard.hidden = false;
     serviceStatus.textContent =
       "Заполните форму для регистрации автосервиса.";
     return;
@@ -374,24 +390,57 @@ async function loadServiceProfile() {
 
   document.getElementById("serviceName").value =
     profile.business_name || "";
-
   document.getElementById("ownerName").value =
     profile.owner_name || "";
-
   document.getElementById("servicePhone").value =
     profile.phone || "";
-
   document.getElementById("serviceCity").value =
     profile.city || "";
-
   document.getElementById("serviceAddress").value =
     profile.address || "";
-
   document.getElementById("serviceEmail").value =
     profile.contact_email || "";
 
-  serviceStatus.textContent =
-    "Данные заявки загружены. Можно редактировать.";
+  document.getElementById("profileBusinessName").textContent =
+    profile.business_name || "Автосервис";
+  document.getElementById("profileOwnerName").textContent =
+    profile.owner_name || "—";
+  document.getElementById("profilePhone").textContent =
+    profile.phone || "—";
+  document.getElementById("profileCity").textContent =
+    profile.city || "—";
+  document.getElementById("profileAddress").textContent =
+    profile.address || "—";
+  document.getElementById("profileEmail").textContent =
+    profile.contact_email || "—";
+
+  const statusElement =
+    document.getElementById("profileVerificationStatus");
+  const statusNote =
+    document.getElementById("profileStatusNote");
+  const status = profile.verification_status || "pending";
+
+  statusElement.className = "status-pill";
+
+  if (status === "verified") {
+    statusElement.textContent = "Статус: подтверждён";
+    statusElement.classList.add("verified");
+    statusNote.textContent =
+      "Автосервис подтверждён.";
+  } else if (status === "rejected") {
+    statusElement.textContent = "Статус: отклонён";
+    statusElement.classList.add("rejected");
+    statusNote.textContent =
+      "Заявка отклонена. Обратись в поддержку AUTO LIFE.";
+  } else {
+    statusElement.textContent = "Статус: на проверке";
+    statusNote.textContent =
+      "Заявка ожидает проверки администратора AUTO LIFE.";
+  }
+
+  formCard.hidden = true;
+  profileCard.hidden = false;
+  serviceStatus.textContent = "Данные кабинета загружены.";
 }
 
 loadServiceProfile();
